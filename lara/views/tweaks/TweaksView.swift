@@ -21,6 +21,8 @@ struct TweaksView: View {
                         .disabled(!mgr.vfsready)
                     NavigationLink("SpringBoard Customizer", destination: SpringBoardView(mgr: mgr))
                         .disabled(!mgr.vfsready)
+                    NavigationLink("Gravity Lite", destination: GravityLiteView(mgr: mgr))
+                        .disabled(!mgr.rcready)
                 }
                 
                 Section(header: HeaderLabel(text: "Lock Screen", icon: "lock")) {

@@ -22,6 +22,7 @@
 #import "persistence.h"
 #import "ota.h"
 #import "screentime.h"
+#import "gravitylite_bridge.h"
 
 #import <zlib.h>
 

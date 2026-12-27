@@ -88,6 +88,7 @@ final class laramgr: ObservableObject {
     @Published var sbxrunning: Bool = false
     @Published var rcready: Bool = false
     @Published var rcfailed: Bool = false
+    @Published var gravityliteRunning: Bool = false
     @Published var showrespring: Bool = false
     
     @Published var showLogs: Bool = false
@@ -339,6 +340,8 @@ final class laramgr: ObservableObject {
         }
         let proc = sbProc
         let yt = ytProc
+        let gravityWasRunning = gravityliteRunning
+        gravityliteRunning = false
         sbProc = nil
         ytProc = nil
         rcready = false
@@ -353,12 +356,18 @@ final class laramgr: ObservableObject {
         sbxready = false
         sbxrunning = false
         logmsg("lifecycle teardown (\(reason)): hadDs=\(hadDs) hadRc=\(hadRc)")
-        print("[lifecycle] perform teardown begin reason=\(reason) hadDs=\(hadDs) hadRc=\(hadRc) proc=\(proc != nil) yt=\(yt != nil)")
+        print("[lifecycle] perform teardown begin reason=\(reason) hadDs=\(hadDs) hadRc=\(hadRc) proc=\(proc != nil) yt=\(yt != nil) gravity=\(gravityWasRunning)")
         fflush(stdout)
         let sem = DispatchSemaphore(value: 0)
         cleanupQueue.async {
             print("[lifecycle] cleanupQueue: destroy remote call begin")
             fflush(stdout)
+            if gravityWasRunning, let proc {
+                print("[lifecycle] cleanupQueue: stopping Gravity Lite before RemoteCall destroy")
+                fflush(stdout)
+                _ = lara_gravitylite_stop(proc)
+            }
+            lara_gravitylite_forget_state()
             proc?.destroy()
             print("[lifecycle] cleanupQueue: destroy remote call done; yt begin")
             fflush(stdout)
@@ -404,6 +413,8 @@ final class laramgr: ObservableObject {
         ds_request_cancel()
         let proc = sbProc
         let yt = ytProc
+        let gravityWasRunning = gravityliteRunning
+        gravityliteRunning = false
         sbProc = nil
         ytProc = nil
         rcready = false
@@ -412,6 +423,10 @@ final class laramgr: ObservableObject {
         dsrunning = false
         // Synchronous last-chance cleanup on terminate: restore carrier/socket
         // and drop any target exception port before the process exits.
+        if gravityWasRunning, let proc {
+            _ = lara_gravitylite_stop(proc)
+        }
+        lara_gravitylite_forget_state()
         proc?.destroy()
         yt?.destroy()
         ds_fini()
@@ -1026,9 +1041,15 @@ final class laramgr: ObservableObject {
         rcready = false
         let proc = sbProc
         let yt = ytProc
+        let gravityWasRunning = gravityliteRunning
+        gravityliteRunning = false
         sbProc = nil
         ytProc = nil
         cleanupQueue.async { [weak self] in
+            if gravityWasRunning, let proc {
+                _ = lara_gravitylite_stop(proc)
+            }
+            lara_gravitylite_forget_state()
             proc?.destroy()
             yt?.destroy()
             DispatchQueue.main.async {
